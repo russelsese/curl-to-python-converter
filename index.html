@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Curl to Python Converter</title>
+  <style>
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(180deg, #f8fbff, #e9f3ff);
+      margin: 0;
+      padding: 40px;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 10px;
+      font-size: 1.8rem;
+      color: #222;
+    }
+
+    .example-link {
+      text-align: center;
+      margin-bottom: 10px;
+      font-size: 15px;
+    }
+
+    .example-link a {
+      color: #2563eb;
+      text-decoration: none;
+      font-weight: 600;
+      cursor: pointer;
+      margin: 0 8px;
+    }
+
+    .example-link a:hover {
+      text-decoration: underline;
+    }
+
+    .checkbox-container {
+      text-align: center;
+      margin-bottom: 30px;
+      font-size: 14px;
+    }
+
+    .checkbox-container input {
+      margin-right: 6px;
+      transform: scale(1.2);
+      cursor: pointer;
+    }
+
+    .panel {
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+      overflow: hidden;
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto 30px auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-header {
+      background: #fff;
+      padding: 15px 20px;
+      font-weight: bold;
+      border-bottom: 1px solid #ddd;
+    }
+
+    .panel-content {
+      flex: 1;
+      position: relative;
+    }
+
+    textarea {
+      width: 100%;
+      height: 300px;
+      resize: none;
+      border: none;
+      outline: none;
+      padding: 20px;
+      box-sizing: border-box;
+      font-family: monospace;
+      font-size: 15px;
+      color: #000;
+      background: #f8f9fa;
+    }
+
+    .dark textarea {
+      background: #0e0f14;
+      color: #f8f8f2;
+    }
+
+    .dark .panel-header {
+      background: #0e0f14;
+      color: white;
+      border-bottom: 1px solid #2d2d2d;
+    }
+
+    .copy-btn {
+      background: #4f46e5;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      cursor: pointer;
+      font-size: 14px;
+      position: absolute;
+      bottom: 15px;
+      right: 15px;
+      transition: background 0.2s;
+    }
+
+    .copy-btn:hover {
+      background: #3730a3;
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <h1>Curl to Python Converter</h1>
+
+  <div class="example-link">
+    Examples: 
+    <a id="exampleGet" href="#">GET</a> |
+    <a id="examplePost" href="#">POST</a> |
+    <a id="examplePut" href="#">PUT</a> |
+    <a id="exampleDelete" href="#">DELETE</a>
+  </div>
+
+  <div class="checkbox-container">
+    <label>
+      <input type="checkbox" id="useEnvVar">
+      Use Bearer Token from Environment Variable (BEARER_TOKEN)
+    </label>
+  </div>
+
+  <!-- cURL input panel -->
+  <div class="panel">
+    <div class="panel-header">cURL</div>
+    <div class="panel-content">
+      <textarea id="curlInput" placeholder="Paste or type your curl command here..."></textarea>
+    </div>
+  </div>
+
+  <!-- Python output panel -->
+  <div class="panel dark">
+    <div class="panel-header">Output (python)</div>
+    <div class="panel-content">
+      <textarea id="pythonOutput" readonly></textarea>
+      <button class="copy-btn" onclick="copyCode('pythonOutput')">Copy</button>
+    </div>
+  </div>
+
+  <!-- PowerShell output panel -->
+  <div class="panel hidden" id="psPanel">
+    <div class="panel-header">PowerShell Script</div>
+    <div class="panel-content">
+      <textarea id="psOutput" readonly></textarea>
+      <button class="copy-btn" onclick="copyCode('psOutput')">Copy</button>
+    </div>
+  </div>
+
+  <!-- Bash output panel -->
+  <div class="panel hidden" id="bashPanel">
+    <div class="panel-header">Bash Script</div>
+    <div class="panel-content">
+      <textarea id="bashOutput" readonly></textarea>
+      <button class="copy-btn" onclick="copyCode('bashOutput')">Copy</button>
+    </div>
+  </div>
+
+  <script>
+    const curlInput = document.getElementById("curlInput");
+    const pythonOutput = document.getElementById("pythonOutput");
+    const psPanel = document.getElementById("psPanel");
+    const bashPanel = document.getElementById("bashPanel");
+    const psOutput = document.getElementById("psOutput");
+    const bashOutput = document.getElementById("bashOutput");
+    const useEnvVar = document.getElementById("useEnvVar");
+
+    const examples = {
+      GET: `curl 'http://en.wikipedia.org/' \\
+  -H 'Accept-Encoding: gzip, deflate, sdch' \\
+  -H 'Accept-Language: en-US,en;q=0.8' \\
+  -H 'User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36' \\
+  -H 'Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8' \\
+  -H 'Referer: http://www.wikipedia.org/' \\
+  -H 'Connection: keep-alive' --compressed`,
+
+      POST: `curl -X POST "https://api.example.com/v1/data" \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer asdfasdfasdf" \\
+  -d '{
+    "userId": 12345,
+    "action": "create",
+    "data": {
+      "name": "John Doe",
+      "email": "john.doe@example.com",
+      "role": "admin"
+    }
+  }'`,
+
+      PUT: `curl -X PUT "https://api.example.com/v1/data/12345" \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer token123" \\
+  -d '{
+    "data": {
+      "email": "updated.email@example.com",
+      "role": "editor"
+    }
+  }'`,
+
+      DELETE: `curl -X DELETE "https://api.example.com/v1/data/12345" \\
+  -H "Authorization: Bearer token123"`
+    };
+
+    document.getElementById("exampleGet").addEventListener("click", (e) => setExample(e, "GET"));
+    document.getElementById("examplePost").addEventListener("click", (e) => setExample(e, "POST"));
+    document.getElementById("examplePut").addEventListener("click", (e) => setExample(e, "PUT"));
+    document.getElementById("exampleDelete").addEventListener("click", (e) => setExample(e, "DELETE"));
+
+    function setExample(event, type) {
+      event.preventDefault();
+      curlInput.value = examples[type];
+      updateOutputs();
+    }
+
+    curlInput.addEventListener("input", updateOutputs);
+    useEnvVar.addEventListener("change", updateOutputs);
+
+    function updateOutputs() {
+      const curlText = curlInput.value.trim();
+      pythonOutput.value = convertCurlToPython(curlText);
+      generateEnvScripts(curlText);
+    }
+
+    function convertCurlToPython(curl) {
+      if (!curl) return "";
+      if (!curl.toLowerCase().startsWith("curl")) return "⚠️ Invalid cURL command";
+
+      curl = curl.replace(/\\\n/g, " ").replace(/\s+/g, " ").trim();
+      let urlMatch = curl.match(/curl\s+["']?([^"'\s]+)["']?/);
+      if (!urlMatch) return "⚠️ Invalid cURL command (URL missing)";
+      let url = urlMatch[1];
+
+      let methodMatch = curl.match(/-X\s+(\w+)/);
+      let method = methodMatch ? methodMatch[1] : "GET";
+
+      let headers = {};
+      let headerMatches = [...curl.matchAll(/-H\s+["']([^"']+)["']/g)];
+      headerMatches.forEach(h => {
+        const parts = h[1].split(":");
+        if (parts.length >= 2) headers[parts[0].trim()] = parts.slice(1).join(":").trim();
+      });
+
+      let dataMatch = curl.match(/(-d|--data|--data-raw|--data-binary)\s+(['"])([\s\S]*?)\2/);
+      let data = dataMatch ? dataMatch[3] : "";
+      const isJson = headers["Content-Type"] && headers["Content-Type"].includes("application/json");
+
+      let usesEnv = useEnvVar.checked;
+      let hasBearer = headers["Authorization"] && headers["Authorization"].startsWith("Bearer ");
+
+      let py = "import requests\n";
+      if (usesEnv && hasBearer) {
+        py += "import os\n\n";
+        py += 'token = os.getenv("BEARER_TOKEN")\n';
+        headers["Authorization"] = "Bearer ${token}";
+      } else {
+        py += "\n";
+      }
+
+      if (Object.keys(headers).length > 0) {
+        py += "headers = {\n";
+        for (let key in headers) {
+          if (key === "Authorization" && usesEnv && hasBearer) {
+            py += `    "${key}": f"${headers[key]}",\n`;
+          } else {
+            py += `    "${key}": "${headers[key]}",\n`;
+          }
+        }
+        py += "}\n\n";
+      }
+
+      if (data) py += isJson ? `data = ${data}\n\n` : `data = """${data}"""\n\n`;
+
+      py += `response = requests.${method.toLowerCase()}("${url}"`;
+      if (Object.keys(headers).length > 0) py += ", headers=headers";
+      if (data) py += isJson ? ", json=data" : ", data=data";
+      py += ")\n\nprint(response.text)";
+
+      return py;
+    }
+
+    function generateEnvScripts(curl) {
+      let match = curl.match(/-H\s+["']Authorization:\s*Bearer\s+([^"']+)["']/i);
+      let token = match ? match[1] : null;
+
+      if (useEnvVar.checked && token) {
+        psPanel.classList.remove("hidden");
+        bashPanel.classList.remove("hidden");
+
+        psOutput.value = `# PowerShell\n$env:BEARER_TOKEN = "${token}"\n\n# Verify\nWrite-Output $env:BEARER_TOKEN`;
+        bashOutput.value = `# Bash\nexport BEARER_TOKEN="${token}"\n\n# Verify\necho $BEARER_TOKEN`;
+      } else {
+        psPanel.classList.add("hidden");
+        bashPanel.classList.add("hidden");
+        psOutput.value = "";
+        bashOutput.value = "";
+      }
+    }
+
+    function copyCode(id) {
+      const text = document.getElementById(id).value;
+      if (!text || text.startsWith("⚠️")) {
+        alert("No valid content to copy.");
+        return;
+      }
+      navigator.clipboard.writeText(text);
+      alert("Copied to clipboard!");
+    }
+  </script>
+</body>
+</html>
